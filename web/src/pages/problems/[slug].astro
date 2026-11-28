@@ -1,0 +1,235 @@
+---
+import DocsLayout from '../../layouts/DocsLayout.astro';
+import { getAllProblems, type ProblemSpec } from '../../lib/content';
+import { renderMarkdown } from '../../lib/markdown';
+
+export function getStaticPaths() {
+  const problems = getAllProblems();
+  return problems.map((problem, index) => ({
+    params: { slug: problem.slug },
+    props: {
+      problem,
+      prev: index > 0 ? problems[index - 1] : null,
+      next: index < problems.length - 1 ? problems[index + 1] : null,
+    },
+  }));
+}
+
+interface Props {
+  problem: ProblemSpec;
+  prev: ProblemSpec | null;
+  next: ProblemSpec | null;
+}
+
+const { problem, prev, next } = Astro.props;
+const base = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+
+const { html, headings } = await renderMarkdown(problem.bodyMarkdown, base);
+---
+
+<DocsLayout
+  title={`${problem.id} ${problem.title} — Anvil`}
+  description={problem.concepts}
+  currentSlug={problem.slug}
+  currentTrackId={problem.trackId}
+  headings={headings}
+>
+  <div class="mb-3.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-[var(--text-muted)]">
+    <a href={base} class="text-[var(--text-secondary)] no-underline hover:text-[var(--text)]">Catalog</a>
+    <span>/</span>
+    <a href={`${base}curriculum#track-${problem.trackId}`} class="text-[var(--text-secondary)] no-underline hover:text-[var(--text)]">
+      {problem.trackId} — {problem.trackName}
+    </a>
+    <span>/</span>
+    <span class="font-[var(--font-mono)]">{problem.id}</span>
+  </div>
+
+  <h1 class="mb-4 max-w-[26ch] text-[clamp(26px,3vw,34px)] font-bold leading-[1.15] tracking-[-0.035em] [text-wrap:balance]">
+    {problem.title}
+  </h1>
+
+  <div class="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-[var(--border)] bg-[var(--bg-elevated)] px-3.5 py-3">
+    <div class="flex flex-wrap items-center gap-1.5">
+      <span class="rounded-[4px] border border-[var(--border)] bg-[var(--bg-subtle)] px-2 py-0.5 font-[var(--font-mono)] text-[11.5px] text-[var(--text)]">
+        {problem.cliName}
+      </span>
+      <span class="rounded-full border border-[var(--border)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--text-secondary)]">
+        {problem.difficulty}
+      </span>
+      {problem.stack.slice(0, 5).map((pkg) => (
+        <span class="rounded-[4px] border border-[var(--border)] bg-[var(--bg)] px-1.5 py-0.5 font-[var(--font-mono)] text-[11px] text-[var(--text-muted)]">
+          {pkg}
+        </span>
+      ))}
+    </div>
+
+    <div
+      id="status-segmented"
+      data-problem-id={problem.id}
+      class="inline-flex gap-0.5 rounded-[6px] border border-[var(--border)] bg-[var(--bg)] p-0.5"
+      role="group"
+      aria-label="Problem completion status"
+    >
+      <button type="button" data-set-status="todo" class="seg-btn cursor-pointer rounded-[4px] border border-transparent px-2.5 py-1 text-[12px] font-medium text-[var(--text-secondary)]">
+        Not Started
+      </button>
+      <button type="button" data-set-status="progress" class="seg-btn cursor-pointer rounded-[4px] border border-transparent px-2.5 py-1 text-[12px] font-medium text-[var(--text-secondary)]">
+        In Progress
+      </button>
+      <button type="button" data-set-status="done" class="seg-btn cursor-pointer rounded-[4px] border border-transparent px-2.5 py-1 text-[12px] font-medium text-[var(--text-secondary)]">
+        Completed
+      </button>
+    </div>
+  </div>
+
+  <!-- Illustrative Engineering Pipeline Diagram -->
+  <div class="dot-grid mb-8 rounded-[8px] border border-[var(--border)] bg-[var(--bg-elevated)] p-4">
+    <svg class="block h-auto w-full max-w-[580px]" viewBox="0 0 580 76" role="img" aria-label="Go Package Architecture Flow">
+      <g stroke="var(--border-strong)" stroke-width="1.2" fill="none">
+        <path d="M 135 38 L 165 38" />
+        <path d="M 315 38 L 345 38" />
+        <path d="M 465 38 L 490 38" />
+      </g>
+      <g>
+        <rect x="5" y="16" width="130" height="44" rx="6" fill="var(--bg)" stroke="var(--border-strong)" />
+        <text x="70" y="34" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--text-muted)">CLI / CONFIG</text>
+        <text x="70" y="49" text-anchor="middle" font-family="var(--font-mono)" font-size="11" fill="var(--text)">{problem.cliName}</text>
+      </g>
+      <g>
+        <rect x="165" y="16" width="150" height="44" rx="6" fill="var(--bg)" stroke="var(--border-strong)" />
+        <text x="240" y="34" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--text-muted)">CORE DOMAIN</text>
+        <text x="240" y="49" text-anchor="middle" font-family="var(--font-mono)" font-size="11" fill="var(--text)">internal/*</text>
+      </g>
+      <g>
+        <rect x="345" y="16" width="120" height="44" rx="6" fill="var(--bg)" stroke="var(--border-strong)" />
+        <text x="405" y="34" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--text-muted)">RACE CHECK</text>
+        <text x="405" y="49" text-anchor="middle" font-family="var(--font-mono)" font-size="11" fill="var(--text)">-race</text>
+      </g>
+      <g>
+        <rect x="490" y="16" width="84" height="44" rx="6" fill="var(--bg)" stroke="var(--border-strong)" />
+        <text x="532" y="34" text-anchor="middle" font-family="var(--font-mono)" font-size="10" fill="var(--text-muted)">EXIT</text>
+        <text x="532" y="49" text-anchor="middle" font-family="var(--font-mono)" font-size="11" fill="var(--text)">{problem.exitCriteria.length} checks</text>
+      </g>
+    </svg>
+  </div>
+
+  <article id="problem-article" class="prose" data-problem-id={problem.id}>
+    <Fragment set:html={html} />
+  </article>
+
+  <!-- Prev / Next Footer -->
+  <nav class="mt-14 grid max-w-[68ch] grid-cols-1 gap-3 border-t border-[var(--border)] pt-6 sm:grid-cols-2" aria-label="Pagination">
+    {prev ? (
+      <a
+        href={`${base}problems/${prev.slug}`}
+        class="rounded-[6px] border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5 no-underline transition-colors hover:border-[var(--border-strong)]"
+      >
+        <div class="mb-1 font-[var(--font-mono)] text-[11px] text-[var(--text-muted)]">← Previous · {prev.id}</div>
+        <div class="truncate text-[14px] font-medium text-[var(--text)]">{prev.title}</div>
+      </a>
+    ) : <div />}
+
+    {next ? (
+      <a
+        href={`${base}problems/${next.slug}`}
+        class="rounded-[6px] border border-[var(--border)] bg-[var(--bg-elevated)] p-3.5 text-right no-underline transition-colors hover:border-[var(--border-strong)]"
+      >
+        <div class="mb-1 font-[var(--font-mono)] text-[11px] text-[var(--text-muted)]">{next.id} · Next →</div>
+        <div class="truncate text-[14px] font-medium text-[var(--text)]">{next.title}</div>
+      </a>
+    ) : <div />}
+  </nav>
+</DocsLayout>
+
+<style>
+  .seg-btn.active {
+    background: var(--bg-subtle);
+    color: var(--text);
+    border-color: var(--border);
+  }
+</style>
+
+<script>
+  import { loadProgress, setStatus, getStatus, toggleCriterion, type ProblemStatus } from '../../lib/progress';
+
+  const seg = document.getElementById('status-segmented');
+  const problemId = seg?.dataset.problemId ?? '';
+
+  function syncStatusButtons() {
+    if (!problemId) return;
+    const current = getStatus(loadProgress(), problemId);
+    seg?.querySelectorAll<HTMLButtonElement>('[data-set-status]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.setStatus === current);
+    });
+  }
+
+  seg?.querySelectorAll<HTMLButtonElement>('[data-set-status]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!problemId) return;
+      setStatus(problemId, (btn.dataset.setStatus as ProblemStatus) ?? 'todo');
+      syncStatusButtons();
+    });
+  });
+
+  syncStatusButtons();
+
+  // Wrap Shiki <pre> blocks in .code-card with language label + Copy button
+  const article = document.getElementById('problem-article');
+  article?.querySelectorAll('pre.shiki').forEach((pre) => {
+    const lang = pre.getAttribute('data-language') || 'text';
+    const card = document.createElement('div');
+    card.className = 'code-card';
+
+    const head = document.createElement('div');
+    head.className = 'code-head';
+    head.innerHTML = `<span>${lang}</span>`;
+
+    const copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'copy-btn';
+    copyBtn.textContent = 'Copy';
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard?.writeText((pre as HTMLElement).innerText);
+      copyBtn.textContent = 'Copied';
+      setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1200);
+    });
+
+    head.appendChild(copyBtn);
+    pre.parentNode?.insertBefore(card, pre);
+    card.appendChild(head);
+    card.appendChild(pre);
+  });
+
+  // Enhance Section 9 Exit Criteria list items with persistent checkboxes
+  const exitHeading = article?.querySelector('h2[id*="exit-criteria"]');
+  if (exitHeading && problemId) {
+    let el = exitHeading.nextElementSibling;
+    let idx = 0;
+    const saved = new Set(loadProgress().criteria[problemId] ?? []);
+    while (el && el.tagName !== 'H2') {
+      if (el.tagName === 'UL' || el.tagName === 'OL') {
+        el.querySelectorAll(':scope > li').forEach((li) => {
+          const itemIdx = idx++;
+          const existingInput = li.querySelector('input[type="checkbox"]') as HTMLInputElement | null;
+          if (existingInput) {
+            existingInput.disabled = false;
+            existingInput.checked = saved.has(itemIdx);
+            existingInput.style.accentColor = 'var(--text)';
+            existingInput.addEventListener('change', () => toggleCriterion(problemId, itemIdx, existingInput.checked));
+          } else {
+            const cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.checked = saved.has(itemIdx);
+            cb.className = 'mr-2.5 mt-1 h-3.5 w-3.5 cursor-pointer align-top';
+            cb.style.accentColor = 'var(--text)';
+            cb.addEventListener('change', () => toggleCriterion(problemId, itemIdx, cb.checked));
+            li.prepend(cb);
+          }
+        });
+      }
+      el = el.nextElementSibling;
+    }
+  }
+</script>

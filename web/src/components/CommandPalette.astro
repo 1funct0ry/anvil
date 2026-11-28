@@ -1,0 +1,155 @@
+---
+interface Props {
+  base: string;
+}
+
+const { base } = Astro.props;
+---
+
+<dialog
+  id="cmdk-dialog"
+  closedby="any"
+  aria-labelledby="cmdk-label"
+  data-base={base}
+  class="m-auto mt-[12vh] w-[min(600px,calc(100vw-32px))] rounded-[10px] border border-[var(--border-strong)] bg-[var(--bg-elevated)] p-0 text-[var(--text)] shadow-2xl backdrop:bg-black/55 backdrop:backdrop-blur-[3px]"
+>
+  <div class="flex items-center gap-2.5 border-b border-[var(--border)] px-4 py-3">
+    <span id="cmdk-label" class="font-[var(--font-mono)] text-[12px] text-[var(--text-muted)]">&gt;</span>
+    <input
+      id="cmdk-input"
+      type="text"
+      placeholder="Jump to problem ID, title, CLI, or concept…"
+      autocomplete="off"
+      class="flex-1 border-0 bg-transparent text-[14px] text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]"
+    />
+    <form method="dialog" class="m-0">
+      <button
+        type="submit"
+        class="cursor-pointer rounded-[4px] border border-[var(--border)] bg-[var(--bg)] px-1.5 py-[1px] font-[var(--font-mono)] text-[11px] text-[var(--text-muted)] hover:text-[var(--text)]"
+      >
+        Esc
+      </button>
+    </form>
+  </div>
+  <div id="cmdk-results" class="max-h-[360px] overflow-y-auto p-2"></div>
+</dialog>
+
+<script>
+  interface SearchItem {
+    id: string;
+    slug: string;
+    trackId: string;
+    trackName: string;
+    title: string;
+    cliName: string;
+    difficulty: string;
+    concepts: string;
+  }
+
+  const dialog = document.getElementById('cmdk-dialog') as HTMLDialogElement | null;
+  const input = document.getElementById('cmdk-input') as HTMLInputElement | null;
+  const resultsEl = document.getElementById('cmdk-results');
+  const openBtn = document.getElementById('cmdk-open-btn');
+  const base = dialog?.dataset.base ?? '/';
+
+  let indexCache: SearchItem[] | null = null;
+  let activeIdx = 0;
+
+  async function ensureIndex(): Promise<SearchItem[]> {
+    if (indexCache) return indexCache;
+    const res = await fetch(`${base}search-index.json`);
+    indexCache = (await res.json()) as SearchItem[];
+    return indexCache;
+  }
+
+  function renderResults(items: SearchItem[]) {
+    if (!resultsEl) return;
+    if (items.length === 0) {
+      resultsEl.innerHTML = `<div class="px-3 py-6 text-center text-[13px] text-[var(--text-muted)]">No matching problems found.</div>`;
+      return;
+    }
+    const visible = items.slice(0, 24);
+    activeIdx = Math.min(activeIdx, visible.length - 1);
+    resultsEl.innerHTML = visible
+      .map(
+        (item, idx) => `
+        <a
+          href="${base}problems/${item.slug}"
+          data-cmdk-idx="${idx}"
+          class="flex items-center justify-between gap-3 rounded-[6px] px-3 py-2 text-left no-underline transition-colors ${
+            idx === activeIdx ? 'bg-[var(--bg-subtle)]' : 'hover:bg-[var(--bg-subtle)]'
+          }"
+        >
+          <span class="flex min-w-0 items-center gap-2.5">
+            <span class="font-[var(--font-mono)] text-[12px] text-[var(--text-muted)] tabular-nums">${item.id}</span>
+            <span class="truncate text-[13.5px] font-medium text-[var(--text)]">${item.title}</span>
+          </span>
+          <span class="shrink-0 rounded-[4px] border border-[var(--border)] bg-[var(--bg)] px-1.5 py-[1px] font-[var(--font-mono)] text-[11px] text-[var(--text-secondary)]">${item.cliName}</span>
+        </a>`
+      )
+      .join('');
+  }
+
+  async function filterAndRender() {
+    const all = await ensureIndex();
+    const q = (input?.value ?? '').toLowerCase().trim();
+    const filtered = q
+      ? all.filter((item) =>
+          `${item.id} ${item.title} ${item.cliName} ${item.trackName} ${item.concepts}`.toLowerCase().includes(q)
+        )
+      : all;
+    activeIdx = 0;
+    renderResults(filtered);
+  }
+
+  async function openDialog() {
+    if (!dialog) return;
+    dialog.showModal();
+    if (input) input.value = '';
+    await filterAndRender();
+    input?.focus();
+  }
+
+  openBtn?.addEventListener('click', openDialog);
+  input?.addEventListener('input', filterAndRender);
+
+  input?.addEventListener('keydown', (e) => {
+    const links = Array.from(resultsEl?.querySelectorAll('a') ?? []) as HTMLAnchorElement[];
+    if (links.length === 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      activeIdx = (activeIdx + 1) % links.length;
+      links.forEach((a, i) => a.classList.toggle('bg-[var(--bg-subtle)]', i === activeIdx));
+      links[activeIdx]?.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      activeIdx = (activeIdx - 1 + links.length) % links.length;
+      links.forEach((a, i) => a.classList.toggle('bg-[var(--bg-subtle)]', i === activeIdx));
+      links[activeIdx]?.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      links[activeIdx]?.click();
+    }
+  });
+
+  if (dialog && !('closedBy' in HTMLDialogElement.prototype)) {
+    dialog.addEventListener('click', (event) => {
+      if (event.target !== dialog) return;
+      const rect = dialog.getBoundingClientRect();
+      const inside =
+        rect.top <= event.clientY &&
+        event.clientY <= rect.top + rect.height &&
+        rect.left <= event.clientX &&
+        event.clientX <= rect.left + rect.width;
+      if (!inside) dialog.close();
+    });
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (dialog?.open) dialog.close();
+      else openDialog();
+    }
+  });
+</script>

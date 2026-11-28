@@ -1,0 +1,147 @@
+---
+import '../styles/global.css';
+import CommandPalette from '../components/CommandPalette.astro';
+
+interface Props {
+  title: string;
+  description?: string;
+  activeNav?: 'catalog' | 'curriculum';
+}
+
+const {
+  title,
+  description = '140 day-sized, production-structured Go systems and concurrency practice problems.',
+  activeNav,
+} = Astro.props;
+
+const base = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
+    <script is:inline>
+      try {
+        var saved = localStorage.getItem('anvil:color-scheme');
+        if (saved === 'light' || saved === 'dark') {
+          document.querySelector('meta[name="color-scheme"]').content = saved;
+        }
+      } catch (e) {}
+    </script>
+    <title>{title}</title>
+    <meta name="description" content={description} />
+  </head>
+  <body>
+    <header
+      class="sticky top-0 z-40 h-14 border-b border-[var(--border)] backdrop-blur-md"
+      style="background: color-mix(in srgb, var(--bg) 82%, transparent);"
+    >
+      <div class="mx-auto flex h-full max-w-[1360px] items-center justify-between gap-4 px-6">
+        <div class="flex items-center gap-5">
+          <a href={base} class="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.025em]">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0">
+              <path fill-rule="evenodd" clip-rule="evenodd" d="M12 3L3 20h4.2l1.8-3.5h6l1.8 3.5H21L12 3Zm0 6.2L10 13h4l-2-3.8Z" fill="currentColor" />
+            </svg>
+            <span>Anvil</span>
+          </a>
+          <nav class="flex items-center gap-1" aria-label="Primary">
+            <a
+              href={base}
+              aria-current={activeNav === 'catalog' ? 'page' : undefined}
+              class:list={[
+                'rounded-[6px] px-2.5 py-1.5 text-[13.5px] font-medium tracking-[-0.01em] transition-colors',
+                activeNav === 'catalog'
+                  ? 'bg-[var(--bg-subtle)] text-[var(--text)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text)]',
+              ]}
+            >
+              Catalog
+            </a>
+            <a
+              href={`${base}curriculum`}
+              aria-current={activeNav === 'curriculum' ? 'page' : undefined}
+              class:list={[
+                'rounded-[6px] px-2.5 py-1.5 text-[13.5px] font-medium tracking-[-0.01em] transition-colors',
+                activeNav === 'curriculum'
+                  ? 'bg-[var(--bg-subtle)] text-[var(--text)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text)]',
+              ]}
+            >
+              Tracks
+            </a>
+          </nav>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            id="cmdk-open-btn"
+            type="button"
+            aria-label="Search problems"
+            class="flex h-8 cursor-pointer items-center justify-between gap-6 rounded-[6px] border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-[13px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text)] sm:min-w-[210px]"
+          >
+            <span class="hidden sm:inline">Search problems…</span>
+            <span class="sm:hidden">Search</span>
+            <kbd
+              class="rounded-[4px] border border-[var(--border)] bg-[var(--bg)] px-1.5 py-[1px] font-[var(--font-mono)] text-[11px] text-[var(--text-muted)]"
+            >
+              ⌘K
+            </kbd>
+          </button>
+
+          <button
+            id="theme-toggle-btn"
+            type="button"
+            aria-label="Toggle color scheme"
+            title="Toggle light/dark theme"
+            class="grid h-8 w-8 cursor-pointer place-items-center rounded-[6px] border border-[var(--border)] bg-transparent text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text)]"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <slot />
+
+    <CommandPalette base={base} />
+
+    <script>
+      const themeBtn = document.getElementById('theme-toggle-btn');
+      themeBtn?.addEventListener('click', () => {
+        const meta = document.querySelector('meta[name="color-scheme"]') as HTMLMetaElement | null;
+        if (!meta) return;
+        const sysDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const current = meta.content === 'dark' || (meta.content === 'light dark' && sysDark) ? 'dark' : 'light';
+        const target = current === 'dark' ? 'light' : 'dark';
+        const sysCurrent = sysDark ? 'dark' : 'light';
+        try {
+          if (target === sysCurrent) {
+            localStorage.removeItem('anvil:color-scheme');
+            meta.content = 'light dark';
+          } else {
+            localStorage.setItem('anvil:color-scheme', target);
+            meta.content = target;
+          }
+        } catch {
+          meta.content = target;
+        }
+      });
+
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'anvil:color-scheme') {
+          const meta = document.querySelector('meta[name="color-scheme"]') as HTMLMetaElement | null;
+          if (meta) meta.content = e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'light dark';
+        }
+      });
+    </script>
+  </body>
+</html>

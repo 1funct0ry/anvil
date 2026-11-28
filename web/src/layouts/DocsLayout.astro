@@ -1,0 +1,138 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import { TRACKS } from '../lib/content';
+import type { HeadingItem } from '../lib/markdown';
+
+interface Props {
+  title: string;
+  description?: string;
+  activeNav?: 'catalog' | 'curriculum';
+  headings: HeadingItem[];
+  currentSlug?: string;
+  currentTrackId?: string;
+}
+
+const { title, description, activeNav, headings, currentTrackId } = Astro.props;
+const base = import.meta.env.BASE_URL.endsWith('/')
+  ? import.meta.env.BASE_URL
+  : `${import.meta.env.BASE_URL}/`;
+
+const tocHeadings = headings.filter((h) => h.depth === 2);
+---
+
+<BaseLayout title={title} description={description} activeNav={activeNav}>
+  <div class="mx-auto grid max-w-[1360px] grid-cols-1 px-6 md:grid-cols-[248px_minmax(0,1fr)] md:gap-10 xl:grid-cols-[248px_minmax(0,1fr)_216px] xl:gap-11">
+    <!-- Mobile Track Links -->
+    <div class="border-b border-[var(--border)] py-3 md:hidden">
+      <details>
+        <summary class="cursor-pointer font-[var(--font-mono)] text-[12px] font-medium text-[var(--text-secondary)]">
+          Jump to Track (1–7)
+        </summary>
+        <ul class="mt-2 list-none space-y-1 p-0">
+          {TRACKS.map((track) => (
+            <li>
+              <a
+                href={`${base}curriculum#track-${track.id}`}
+                class:list={[
+                  'flex items-center justify-between rounded-[5px] px-2 py-1.5 text-[13px] no-underline',
+                  track.id === currentTrackId
+                    ? 'bg-[var(--bg-subtle)] font-medium text-[var(--text)]'
+                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text)]',
+                ]}
+              >
+                <span>{track.id} — {track.name}</span>
+                <span class="font-[var(--font-mono)] text-[11px] text-[var(--text-muted)]">20</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </div>
+
+    <!-- Desktop Left Sidebar -->
+    <aside
+      class="rail-scroll sticky top-14 hidden h-[calc(100vh-56px)] overflow-y-auto border-r border-[var(--border)] py-7 pr-4 md:block"
+      aria-label="Tracks"
+    >
+      <p class="mb-2.5 px-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
+        Tracks
+      </p>
+      <ul class="m-0 list-none space-y-1 p-0">
+        {TRACKS.map((track) => (
+          <li>
+            <a
+              href={`${base}curriculum#track-${track.id}`}
+              class:list={[
+                'flex items-center justify-between rounded-[5px] px-2.5 py-2 text-[13px] no-underline transition-colors',
+                track.id === currentTrackId
+                  ? 'bg-[var(--bg-subtle)] font-medium text-[var(--text)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-elevated)] hover:text-[var(--text)]',
+              ]}
+            >
+              <span class="truncate">{track.id} — {track.name}</span>
+              <span class="font-[var(--font-mono)] text-[11px] text-[var(--text-muted)] tabular-nums">20</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </aside>
+
+    <!-- Main Document Column -->
+    <main class="min-w-0 py-9 pb-20">
+      <slot />
+    </main>
+
+    <!-- Right Sticky TOC Rail -->
+    <aside class="rail-scroll sticky top-14 hidden h-[calc(100vh-56px)] overflow-y-auto py-9 text-[12.5px] xl:block" aria-label="On this page">
+      {tocHeadings.length > 0 && (
+        <div>
+          <p class="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
+            On this page
+          </p>
+          <ul class="m-0 list-none border-l border-[var(--border)] p-0">
+            {tocHeadings.map((h) => (
+              <li>
+                <a
+                  href={`#${h.id}`}
+                  data-toc-link={h.id}
+                  class="-ml-px block border-l border-transparent py-1 pl-3.5 text-[var(--text-secondary)] no-underline transition-colors hover:text-[var(--text)]"
+                >
+                  {h.text}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </aside>
+  </div>
+</BaseLayout>
+
+<script>
+  const tocLinks = Array.from(document.querySelectorAll('[data-toc-link]')) as HTMLAnchorElement[];
+  if (tocLinks.length > 0) {
+    const targets = tocLinks
+      .map((a) => document.getElementById(a.dataset.tocLink ?? ''))
+      .filter((el): el is HTMLElement => el !== null);
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            const id = entry.target.id;
+            tocLinks.forEach((a) => {
+              const active = a.dataset.tocLink === id;
+              a.classList.toggle('border-[var(--text)]', active);
+              a.classList.toggle('text-[var(--text)]', active);
+              a.classList.toggle('font-medium', active);
+              a.classList.toggle('border-transparent', !active);
+            });
+          }
+        }
+      },
+      { rootMargin: '-72px 0px -70% 0px' }
+    );
+
+    targets.forEach((el) => observer.observe(el));
+  }
+</script>
